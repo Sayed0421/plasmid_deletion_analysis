@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plasmid Deletion Analysis Report</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --accent-green: #27ae60;
+            --accent-red: #e74c3c;
+            --bg-color: #f8f9fa;
+            --card-bg: #ffffff;
+            --text-color: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: var(--text-color);
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Header */
+        header {
+            border-bottom: 2px solid var(--secondary-color);
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            margin: 0;
+            color: var(--primary-color);
+        }
+
+        .meta {
+            font-size: 0.9em;
+            color: #7f8c8d;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid #ddd;
+            margin-bottom: 30px;
+        }
+
+        .tab-btn {
+            padding: 12px 24px;
+            cursor: pointer;
+            border: none;
+            background: none;
+            font-size: 16px;
+            font-weight: 600;
+            color: #7f8c8d;
+            transition: all 0.3s;
+        }
+
+        .tab-btn:hover {
+            color: var(--secondary-color);
+            background: #f1f8ff;
+        }
+
+        .tab-btn.active {
+            color: var(--secondary-color);
+            border-bottom: 3px solid var(--secondary-color);
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.5s;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        /* Grid & Cards */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            padding: 25px;
+            border-radius: 8px;
+            background: #fff;
+            border: 1px solid #eee;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+        }
+
+        .card h3 {
+            margin-top: 0;
+            color: var(--primary-color);
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        /* Stats Table */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th,
+        td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            color: #555;
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Schematic Visualization */
+        .schematic-container {
+            position: relative;
+            padding: 40px 0;
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+        }
+
+        .track-label {
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #555;
+        }
+
+        .track {
+            height: 40px;
+            background: #ecf0f1;
+            border-radius: 20px;
+            position: relative;
+            margin-bottom: 30px;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .segment {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            transition: width 0.5s;
+            position: relative;
+        }
+
+        .segment:hover::after {
+            content: attr(data-info);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: #fff;
+            padding: 5px 10px;
+            border-radius: 4px;
+            white-space: nowrap;
+            font-size: 12px;
+            pointer-events: none;
+            margin-bottom: 5px;
+            z-index: 10;
+        }
+
+        .seg-flank {
+            background: #95a5a6;
+        }
+
+        .seg-del {
+            background: var(--accent-red);
+            opacity: 0.3;
+            border: 2px dashed var(--accent-red);
+            color: var(--accent-red);
+            background: transparent;
+        }
+
+        .seg-ins {
+            background: var(--accent-green);
+        }
+
+        /* Sequence Box */
+        .seq-box {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 6px;
+            font-family: 'Consolas', monospace;
+            font-size: 13px;
+            line-height: 1.8;
+            overflow-x: auto;
+            border-left: 5px solid #ddd;
+            color: #444;
+        }
+
+        .seq-header {
+            margin-top: 20px;
+            font-weight: bold;
+            color: #2c3e50;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .btn-copy {
+            background: #fff;
+            border: 1px solid #ddd;
+            padding: 2px 8px;
+            font-size: 11px;
+            cursor: pointer;
+            border-radius: 3px;
+        }
+
+        /* Chart Containers */
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+
+        /* Footer */
+        footer {
+            margin-top: 50px;
+            text-align: center;
+            color: #aaa;
+            font-size: 0.9em;
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+        }
+
+        /* Print Styles */
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+
+            .container {
+                box-shadow: none;
+                padding: 0;
+            }
+
+            .tabs {
+                display: none;
+            }
+
+            .tab-content {
+                display: block !important;
+                margin-bottom: 40px;
+                page-break-inside: avoid;
+            }
+
+            .btn-copy {
+                display: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <header>
+            <div>
+                <h1>Plasmid Mutation Analysis</h1>
+                <div class="meta">Nanopore Sequencing Validation Pipeline</div>
+            </div>
+            <div style="text-align: right;">
+                <div><strong>Date:</strong> 2026-02-18</div>
+                <div><strong>Status:</strong> <span
+                        style="color: var(--accent-green); font-weight: bold;">Confirmed</span></div>
+            </div>
+        </header>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="openTab(event, 'summary')">Overview</button>
+            <button class="tab-btn" onclick="openTab(event, 'alignment')">Structural Analysis</button>
+            <button class="tab-btn" onclick="openTab(event, 'sequences')">Sequences</button>
+            <button class="tab-btn" onclick="openTab(event, 'verification')">Candidate Check</button>
+        </div>
+
+        <!-- TAB 1: SUMMARY -->
+        <div id="summary" class="tab-content active">
+            <div class="grid">
+                <div class="card">
+                    <h3>Key Findings</h3>
+                    <table>
+                        <tr>
+                            <td><strong>Mutation Type</strong></td>
+                            <td><span style="color: var(--accent-green); font-weight: bold;">Deletion + Insertion</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><strong>Deleted Region (WT)</strong></td>
+                            <td>~400 bp</td>
+                        </tr>
+                        <tr>
+                            <td><strong>New Junction (Transformant)</strong></td>
+                            <td>~480 bp</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Locus (Local Assembly)</strong></td>
+                            <td>Coords 235 - 745</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Confidence</strong></td>
+                            <td>High (Flanks Mapped)</td>
+                        </tr>
+                    </table>
+                </div>
+                <div class="card">
+                    <h3>Sequence Content (K-mer Analysis)</h3>
+                    <div class="chart-container">
+                        <canvas id="kmerChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: ALIGNMENT -->
+        <div id="alignment" class="tab-content">
+            <div class="card">
+                <h3>Gene Map Schematic</h3>
+                <p>Visual representation of the mutation site relative to the local assembled contig (932 bp). The
+                    Transformant shows the replacement of the Wild Type sequence.</p>
+
+                <div class="schematic-container">
+                    <div class="track-label">Wild Type (Inferred)</div>
+                    <div class="track">
+                        <div class="segment seg-flank" style="width: 25%;" data-info="Start Flank (Shared)">Start Flank
+                        </div>
+                        <div class="segment seg-del" style="width: 43%;" data-info="Deleted Region (~400bp)">Deleted
+                            Region</div>
+                        <div class="segment seg-flank" style="width: 23%;" data-info="End Flank (Shared)">End Flank
+                        </div>
+                    </div>
+
+                    <div style="text-align: center; font-size: 20px; color: #ccc; margin: -20px 0 10px;">&darr;
+                        Transformation Event &darr;</div>
+
+                    <div class="track-label">Transformant (Observed)</div>
+                    <div class="track">
+                        <div class="segment seg-flank" style="width: 25%;" data-info="Start Flank (235bp)">Start Flank
+                        </div>
+                        <div class="segment seg-ins" style="width: 52%;" data-info="New Junction (~480bp)">New Junction
+                            / Gap Sequence</div>
+                        <div class="segment seg-flank" style="width: 23%;" data-info="End Flank (217bp)">End Flank</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: SEQUENCES -->
+        <div id="sequences" class="tab-content">
+            <div class="seq-header">
+                1. Deleted Region (Present in WT, Absent in Transformant)
+                <button class="btn-copy" onclick="copyToClipboard('seq-del')">Copy</button>
+            </div>
+            <div class="seq-box" id="seq-del" style="border-left-color: var(--accent-red);">
+                CTGCAGGCTGTTGTTGCTTTTCCGGAGTGTCCGGAATATCAAGCCCCTGTGGAAGACTGGCAATGAACGTCTGATTATTG
+                CGGGCTGCAGCTGCGGCCCCTCGTTCATTATCCGCTCTTAACAGTTCACGATAGTGAGGCGTTTCGGTAACGCTGCGCGT
+                TCCGCCGCTTGCTGCACTGTTAATGTTCACGGCTGACTGCATATCGCTGTTACTCCCTGATAGTTTGGAAAACGCGATAT
+                AGCCGCCGCCAAATAAGATGATGCTGCCCAGTCCAAGCAGGGCAGCCAGTTTCTTTCCGGATTTACCGGCATCCTGTTCA
+                GCACTCATGATTACTCCAGTTCTGGTGTCACGTGAACGGACTGGCCATTCACAGAGAAAGTCAGTAGTGGGGTGACGGGA
+            </div>
+
+            <div class="seq-header">
+                2. New Junction Sequence (Matches Transformant Assembly)
+                <button class="btn-copy" onclick="copyToClipboard('seq-ins')">Copy</button>
+            </div>
+            <div class="seq-box" id="seq-ins" style="border-left-color: var(--accent-green);">
+                TGTCTGTCCTTCTATACGTTCCTGGTCCTGTGCCGTCAAAATCAGAGCAAAATCCAGTGAACGCACCTGAGTGGCTTCCA
+                CAGCAATACGGTCCGTATAGTATGCCCCCACTTCATCAAGGAAACACAGATAAGGGAAACGCCCCTTATATTTTTTGACT
+                TCCAGTGCATCGGAATCAGTTCCTTCGAGGCGGTAGCCCAAATCACGGGCGAGAATCATACTTTTCTGGGTGATAAACAT
+                TCGTCCCAGAGCAGACGTTGTATGCGCTGATGTATCCAGAGCGGGGATCATTACCATCAGAATCCTGTCGCTGTGAATGC
+                TGTCACGGATATCGATATCACCGGAATCTTCAGCAAAAATATCCCCGAATGCTTCCGTGAATGTGCTGAAAGTTTCAGAA
+                AACTGCCCGGAGAGATAAGCATGTTGTTTTCTGGGTTCTTCCGTCCAGGCTGATGGTGTCCTGACCAGCGACAGGTCGAA
+            </div>
+        </div>
+
+        <!-- TAB 4: VERIFICATION -->
+        <div id="verification" class="tab-content">
+            <div class="card">
+                <h3>Candidate Sequence Verification</h3>
+                <p>Verification of user-submitted candidate sequence (89 bp) against raw read data.</p>
+                <div class="seq-box" style="margin-bottom: 20px; font-size: 11px;">
+                    >Candidate_Seq<br>
+                    GAAAAACGGGACAGGATGTGTAATTGTAATACCGTCACACGCGACGCTATTACAATTACCATCTGGTCAGGGCTTCGCCCCGACACCCC
+                </div>
+
+                <div class="grid">
+                    <div style="flex: 1;">
+                        <div class="chart-container">
+                            <canvas id="validationChart"></canvas>
+                        </div>
+                    </div>
+                    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center;">
+                        <div
+                            style="background: #fdf2f2; padding: 15px; border-radius: 6px; border-left: 4px solid var(--accent-red); margin-bottom: 10px;">
+                            <strong>Wild Type Result:</strong><br>
+                            <span style="font-size: 1.2em; font-weight: bold; color: var(--accent-red);">50 / 59</span>
+                            K-mers Found
+                            <div style="font-size: 0.9em; color: #666;">Strong evidence of presence.</div>
+                        </div>
+                        <div
+                            style="background: #f0fdf4; padding: 15px; border-radius: 6px; border-left: 4px solid var(--accent-green);">
+                            <strong>Transformant Result:</strong><br>
+                            <span style="font-size: 1.2em; font-weight: bold; color: var(--accent-green);">0 / 59</span>
+                            K-mers Found
+                            <div style="font-size: 0.9em; color: #666;">Confirmed absence.</div>
+                        </div>
+                    </div>
+                </div>
+                <p><strong>Conclusion:</strong> The candidate sequence is part of the <span
+                        style="color: var(--accent-red); font-weight: bold;">Deleted Region</span>.</p>
+            </div>
+        </div>
+
+        <footer>
+            Generated by Plasmid Deletion Pipeline | Analysis ID: 492-BETA
+        </footer>
+    </div>
+
+    <script>
+        // Tab Logic
+        function openTab(evt, tabName) {
+            var i, tabcontent, tablinks;
+            tabcontent = document.getElementsByClassName("tab-content");
+            for (i = 0; i < tabcontent.length; i++) {
+                tabcontent[i].classList.remove("active");
+            }
+            tablinks = document.getElementsByClassName("tab-btn");
+            for (i = 0; i < tablinks.length; i++) {
+                tablinks[i].classList.remove("active");
+            }
+            document.getElementById(tabName).classList.add("active");
+            evt.currentTarget.classList.add("active");
+        }
+
+        // Chart 1: K-mer Distribution
+        const ctxKmer = document.getElementById('kmerChart').getContext('2d');
+        new Chart(ctxKmer, {
+            type: 'doughnut',
+            data: {
+                labels: ['WT Unique (Deleted)', 'Transformant Unique (New)', 'Shared (Backbone)'],
+                datasets: [{
+                    data: [14321, 46330, 4322],
+                    backgroundColor: ['#e74c3c', '#27ae60', '#95a5a6'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'right' }
+                }
+            }
+        });
+
+        // Chart 2: Validation
+        const ctxVal = document.getElementById('validationChart').getContext('2d');
+        new Chart(ctxVal, {
+            type: 'bar',
+            data: {
+                labels: ['Wild Type', 'Transformant'],
+                datasets: [{
+                    label: 'K-mer Matches (Max 59)',
+                    data: [50, 0],
+                    backgroundColor: ['#e74c3c', '#27ae60'],
+                    borderRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, max: 60 }
+                },
+                plugins: {
+                    legend: { display: false },
+                    title: { display: true, text: 'Candidate Sequence K-mer Hits' }
+                }
+            }
+        });
+
+        // Utilities
+        function copyToClipboard(elementId) {
+            var text = document.getElementById(elementId).innerText;
+            navigator.clipboard.writeText(text).then(function () {
+                alert('Sequence copied to clipboard!');
+            }, function (err) {
+                console.error('Async: Could not copy text: ', err);
+            });
+        }
+    </script>
+
+</body>
+
+</html>

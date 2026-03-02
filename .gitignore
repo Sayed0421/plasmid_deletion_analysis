@@ -1,0 +1,14 @@
+# Sequence Data (Too Large for GitHub)
+*.fastq
+*.fastq.gz
+
+# Python Cache
+__pycache__/
+*.pyc
+
+# OS Files
+.DS_Store
+Thumbs.db
+
+# Other projects
+esbl-omv-analysis/
