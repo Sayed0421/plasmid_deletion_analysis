@@ -16,11 +16,18 @@ pESBL-EA11 (NC_018659) in order to:
 - verify the 121-bp oriT deletion (70,316–70,436 bp) from single-read evidence;
 - confirm retention of blaCTX-M-15, blaTEM-1, and the IncI1 transfer backbone (nikB, traY);
 - recompute the read-level QC figures quoted in the manuscript methods directly from the FASTQ files;
+- test the deletion junction against a scarless deletion, to distinguish a clean knockout from one
+  retaining a scar or cassette;
+- scan the whole plasmid for structural differences of >= 20 bp, not only the oriT window;
 - generate the coverage figure and the summary tables.
 
 An earlier exploratory reference-free k-mer (k = 31) subtraction workflow
 (`src/analyze_plasmid.py`) is retained for archival transparency. It predates the availability of
-the NC_018659 reference and is not the basis of any claim in the manuscript.
+the NC_018659 reference and is not the basis of any claim in the manuscript. **Its sizing of the
+deletion is wrong**: it concluded that ~400 bp was deleted and replaced by ~480 bp of novel
+junction sequence, which the reference-guided alignment contradicts. See the note at the head of
+[`docs/methods.md`](docs/methods.md) for why, and for the one result in that workflow that does
+stand.
 
 ## Verification results
 
@@ -74,7 +81,8 @@ are therefore made at amplicon level in `docs/methods_reference_guided.md`.
 ```
 
 Running the pipeline also writes `results/pESBL_read_stats.csv`,
-`results/pESBL_orit_spanning_reads.csv`, the vector figure
+`results/pESBL_orit_spanning_reads.csv`, `results/pESBL_structural_variants.csv`,
+`results/pESBL_orit_junction.csv`, `results/pESBL_orit_junction.fasta`, the vector figure
 `results/pESBL_oriT_verification.pdf`, and the intermediate SAM files.
 
 ## Usage

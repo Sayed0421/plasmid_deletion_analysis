@@ -52,6 +52,14 @@ FEATURES = [
 
 MIN_READ_LEN = 200
 
+# Smallest CIGAR indel treated as a structural difference rather than a sequencing error.
+# ONT R10.4.1 reads carry frequent 1-5 bp indels, so a threshold well above that is needed
+# before an event is worth reporting at 2-4x coverage.
+MIN_SV_LEN = 20
+
+# Flank length either side of a breakpoint used to describe the junction.
+JUNCTION_FLANK = 60
+
 
 def fastq_stats(fastq_gz: str) -> dict:
     """Read-level QC straight from the FASTQ, as quoted in the manuscript methods.
@@ -93,9 +101,39 @@ def run_minimap2(ref_fasta: str, fastq_gz: str, out_sam: str) -> None:
         subprocess.run(cmd, stdout=out_f, stderr=subprocess.DEVNULL, check=True)
 
 
+def read_reference(ref_fasta: str) -> str:
+    """Load the single-contig reference as an uppercase string."""
+    seq = []
+    with open(ref_fasta) as f:
+        for line in f:
+            if not line.startswith(">"):
+                seq.append(line.strip())
+    ref = "".join(seq).upper()
+    if len(ref) != REF_LEN:
+        raise SystemExit(
+            f"{ref_fasta} is {len(ref)} bp, expected {REF_LEN} bp (NC_018659). "
+            "All feature coordinates in this script assume that accession."
+        )
+    return ref
+
+
+def edit_distance(a: str, b: str) -> int:
+    """Levenshtein distance, used only to score a read junction against the predicted one."""
+    if not a:
+        return len(b)
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
+
+
 def parse_sam(sam_path: str):
     cov = np.zeros(REF_LEN, dtype=int)
     orit_reads = []
+    variants = []
     total_reads = 0
     mapped_reads = 0
     total_bp = 0
@@ -119,9 +157,12 @@ def parse_sam(sam_path: str):
             cigar = parts[5]
             qname = parts[0][:8]
             mapq = int(parts[4])
+            seq = parts[9]
             cur_ref = rpos
+            cur_q = 0
             segs = []
             dels = []
+            inss = []
             seg_start = cur_ref
             cur_seg_len = 0
 
@@ -131,19 +172,32 @@ def parse_sam(sam_path: str):
                     cov[cur_ref:min(REF_LEN, cur_ref + n)] += 1
                     mapped_bp += n
                     cur_ref += n
+                    cur_q += n
                     cur_seg_len += n
                 elif op == "D":
-                    if n >= 20:
+                    if n >= MIN_SV_LEN:
                         if cur_seg_len > 0:
                             segs.append((seg_start, cur_ref))
-                        dels.append((cur_ref, cur_ref + n, n))
+                        dels.append((cur_ref, cur_ref + n, n, cur_q))
                         seg_start = cur_ref + n
                         cur_seg_len = 0
+                    cur_ref += n
+                elif op in ("I", "S"):
+                    if op == "I" and n >= MIN_SV_LEN:
+                        inss.append((cur_ref, n, cur_q))
+                    cur_q += n
+                elif op == "N":
                     cur_ref += n
 
             if cur_seg_len > 0:
                 segs.append((seg_start, cur_ref))
             mapped_reads += 1
+
+            # Genome-wide structural differences, not only the oriT window.
+            for ds, de, dn, _ in dels:
+                variants.append(("deletion", ds, de, dn, qname, mapq))
+            for ipos, inn, _ in inss:
+                variants.append(("insertion", ipos, ipos, inn, qname, mapq))
 
             if rpos <= 70450 and cur_ref >= 70330:
                 orit_reads.append({
@@ -153,7 +207,9 @@ def parse_sam(sam_path: str):
                     "start": rpos,
                     "end": cur_ref,
                     "segs": segs,
-                    "dels": dels,
+                    "dels": [(ds, de, dn) for ds, de, dn, _ in dels],
+                    "dels_q": dels,
+                    "seq": seq if seq != "*" else "",
                 })
 
     stats = {
@@ -162,7 +218,7 @@ def parse_sam(sam_path: str):
         "mapped_reads": mapped_reads,
         "mapped_bp": mapped_bp,
     }
-    return cov, orit_reads, stats
+    return cov, orit_reads, stats, variants
 
 
 def write_summary_csv(out_csv: str, wt_cov: np.ndarray, tr_cov: np.ndarray) -> None:
@@ -210,6 +266,101 @@ def write_read_stats_csv(out_csv: str, wt_fq_stats, wt_map, tr_fq_stats, tr_map,
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
+
+
+def write_variants_csv(out_csv: str, wt_variants, tr_variants) -> None:
+    """Every structural difference >= MIN_SV_LEN anywhere on the plasmid, in either library.
+
+    Events are grouped by type, size and approximate position (within MIN_SV_LEN of each other)
+    so that reads supporting the same event are counted together. This is what licenses the
+    statement that the two plasmids differ only at oriT: any other event of this size would
+    appear here.
+    """
+    rows = []
+    for label, variants in (("Wild-type", wt_variants), ("dOriT", tr_variants)):
+        clusters = []
+        for kind, start, end, size, qname, mapq in sorted(variants, key=lambda v: (v[0], v[1])):
+            for c in clusters:
+                if (c["kind"] == kind
+                        and abs(c["start"] - start) <= MIN_SV_LEN
+                        and abs(c["size"] - size) <= MIN_SV_LEN):
+                    c["reads"].append(qname)
+                    c["mapq"].append(mapq)
+                    break
+            else:
+                clusters.append({"kind": kind, "start": start, "end": end, "size": size,
+                                 "reads": [qname], "mapq": [mapq]})
+        for c in clusters:
+            rows.append([
+                label, c["kind"], c["start"] + 1, c["end"], c["size"],
+                len(c["reads"]), min(c["mapq"]), ";".join(sorted(set(c["reads"]))),
+                "yes" if c["start"] < ORIT_CORE_END and c["end"] > ORIT_CORE_START - 250 else "no",
+            ])
+
+    with open(out_csv, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow([
+            "Library", "Type", "Ref_start_1bp", "Ref_end_1bp", "Size_bp",
+            "Supporting_reads", "Min_MAPQ", "Read_ids", "At_oriT_locus",
+        ])
+        w.writerows(rows)
+    return rows
+
+
+def write_junction_fasta(out_fasta: str, out_csv: str, ref: str, tr_orit) -> None:
+    """Describe the ΔoriT junction from the reads that cross it.
+
+    For each read carrying the deletion, the query bases either side of the breakpoint are
+    written out, alongside the junction predicted by a scarless deletion of the reference
+    interval. Per-read edit distance to that prediction is reported. A read matching the
+    prediction closely indicates a clean deletion; a consistent excess of query bases at the
+    breakpoint across reads would indicate a retained scar or cassette, which the coordinates
+    alone cannot distinguish.
+    """
+    records = []
+    rows = []
+
+    for r in tr_orit:
+        if not r["dels_q"] or not r["seq"]:
+            continue
+        ds, de, dn, qpos = max(r["dels_q"], key=lambda d: d[2])
+        if not (ORIT_CORE_START - 250 < ds < ORIT_CORE_END + 250):
+            continue
+
+        predicted = (ref[max(0, ds - JUNCTION_FLANK):ds]
+                     + ref[de:min(REF_LEN, de + JUNCTION_FLANK)])
+        observed = r["seq"][max(0, qpos - JUNCTION_FLANK):qpos + JUNCTION_FLANK]
+        dist = edit_distance(observed, predicted)
+        identity = 100 * (1 - dist / max(len(predicted), 1))
+
+        records.append((
+            f"{r['id']}_del{dn}bp_{ds + 1}_{de}_MAPQ{r['mapq']}", observed
+        ))
+        rows.append([
+            r["id"], r["qlen"], r["mapq"], dn, ds + 1, de,
+            len(observed), dist, round(identity, 1),
+        ])
+
+    predicted_ref = (ref[max(0, ORIT_CORE_START - JUNCTION_FLANK):70315]
+                     + ref[70436:70436 + JUNCTION_FLANK])
+    with open(out_fasta, "w") as f:
+        f.write(">predicted_scarless_junction_70316_70436_deleted\n")
+        for i in range(0, len(predicted_ref), 70):
+            f.write(predicted_ref[i:i + 70] + "\n")
+        for name, seq in records:
+            f.write(f">{name}\n")
+            for i in range(0, len(seq), 70):
+                f.write(seq[i:i + 70] + "\n")
+
+    with open(out_csv, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow([
+            "Read_id", "Read_length_bp", "MAPQ", "Deletion_size_bp",
+            "Deletion_start_1bp", "Deletion_end_1bp",
+            "Junction_window_bp", "Edit_distance_to_predicted", "Identity_pct",
+        ])
+        w.writerows(rows)
+    return rows
 
 
 def write_spanning_reads_csv(out_csv: str, wt_orit, tr_orit) -> None:
@@ -351,8 +502,9 @@ def main():
     run_minimap2(ref_fasta, wt_fq, wt_sam)
     run_minimap2(ref_fasta, tr_fq, tr_sam)
 
-    wt_cov, wt_orit, wt_map = parse_sam(wt_sam)
-    tr_cov, tr_orit, tr_map = parse_sam(tr_sam)
+    ref = read_reference(ref_fasta)
+    wt_cov, wt_orit, wt_map, wt_var = parse_sam(wt_sam)
+    tr_cov, tr_orit, tr_map, tr_var = parse_sam(tr_sam)
 
     wt_fq_stats = fastq_stats(wt_fq)
     tr_fq_stats = fastq_stats(tr_fq)
@@ -364,6 +516,14 @@ def main():
     )
     write_spanning_reads_csv(
         os.path.join(out_dir, "pESBL_orit_spanning_reads.csv"), wt_orit, tr_orit
+    )
+    variant_rows = write_variants_csv(
+        os.path.join(out_dir, "pESBL_structural_variants.csv"), wt_var, tr_var
+    )
+    junction_rows = write_junction_fasta(
+        os.path.join(out_dir, "pESBL_orit_junction.fasta"),
+        os.path.join(out_dir, "pESBL_orit_junction.csv"),
+        ref, tr_orit,
     )
     plot_verification(
         os.path.join(out_dir, "pESBL_oriT_verification.png"),
@@ -384,9 +544,25 @@ def main():
             f"mean Q{fq['mean_q']}); {mp['mapped_reads']:,} mapped "
             f"({mp['mapped_bp']:,} bp), {100 * (cov >= 1).mean():.1f}% breadth, "
             f"{cov.mean():.2f}x mean depth; {len(spanning)} reads span oriT core "
-            f"({len(deleted)} with a deletion >= 20 bp)"
+            f"({len(deleted)} with a deletion >= {MIN_SV_LEN} bp)"
         )
-    print(f"Done. Outputs written to {out_dir}/")
+
+    off_target = [r for r in variant_rows if r[8] == "no" and r[5] >= 2]
+    print(
+        f"\nStructural differences >= {MIN_SV_LEN} bp away from the oriT locus with >= 2 "
+        f"supporting reads: {len(off_target)}"
+    )
+    for r in off_target:
+        print(f"  {r[0]}: {r[1]} of {r[4]} bp at {r[2]}-{r[3]}, {r[5]} reads")
+
+    if junction_rows:
+        ids = max(junction_rows, key=lambda r: r[8])
+        print(
+            f"\nJunction described by {len(junction_rows)} read(s); best identity to a "
+            f"scarless deletion {ids[8]}% (read {ids[0]}, edit distance {ids[7]} over "
+            f"{ids[6]} bp). See {out_dir}/pESBL_orit_junction.fasta"
+        )
+    print(f"\nDone. Outputs written to {out_dir}/")
 
 
 if __name__ == "__main__":

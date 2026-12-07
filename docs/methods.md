@@ -1,5 +1,27 @@
 # Methods: Identification of Plasmid Deletion using K-mer Analysis
 
+> **Superseded. Retained for transparency only; not the basis of any claim in the manuscript.**
+>
+> This document describes an exploratory reference-free workflow carried out before the
+> NC_018659 reference was used. Its sizing of the deletion is wrong. It concluded that
+> approximately 400 bp was deleted and replaced by approximately 480 bp of novel junction
+> sequence. Reference-guided alignment of the same reads (see
+> [`methods_reference_guided.md`](methods_reference_guided.md)) shows a 121-bp deletion at
+> 70,316–70,436 bp with no insertion, supported by six independent reads of 1,080–5,704 bp at
+> MAPQ = 60 that align either side of the locus.
+>
+> The discrepancy is a limitation of the method, not of the data: greedy k-mer extension and
+> fuzzy flank matching by Levenshtein distance are not reliable for sizing a structural event at
+> 2–4x coverage of error-prone reads, because spurious extensions inflate contig length and the
+> flank anchors can be placed tens to hundreds of bases away from the true breakpoint.
+>
+> One result in this document does stand, because it does not depend on the assembly step: the
+> k-mer presence test of the 89-bp candidate sequence (50 of 59 constituent 31-mers present in
+> wild-type reads, 0 of 59 in the ΔoriT reads). That is alignment-independent evidence that the
+> sequence is absent from the mutant. If the candidate was the 89-bp oriT core
+> (70,348–70,436 bp), this test corroborates the deletion call by an orthogonal route; confirm
+> the identity of the candidate sequence before citing it as such.
+
 ## Genomic DNA Sequencing and Data Preprocessing
 Plasmid DNA from both the Wild Type (WT) and the putative deletion transformant was sequenced using the Oxford Nanopore Technologies (ONT) platform. The raw sequencing data, provided as FASTQ files, were quality-checked and aggregated into single files for each sample (`wt_combined.fastq.gz` and `transformant_combined.fastq.gz`). No additional read trimming or filtering was performed prior to k-mer analysis.
 

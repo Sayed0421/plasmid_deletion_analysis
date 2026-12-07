@@ -42,6 +42,35 @@ Per-read evidence for every read crossing the locus — read identifier, length,
 reference span, and the size and coordinates of any deletion ≥ 20 bp — is written to
 `results/pESBL_orit_spanning_reads.csv`.
 
+### Junction sequence and the scarless-deletion test
+
+Coordinates alone cannot distinguish a scarless deletion from one that retains an FRT scar, a
+loxP site, or a residual selection cassette, and that distinction matters here: if the ΔoriT
+plasmid differs from wild-type by more than the absence of oriT, the conjugation-independence
+control is no longer a one-variable comparison.
+
+For every ΔoriT read carrying the deletion, `src/map_and_verify_oriT.py` extracts the query bases
+60 bp either side of the breakpoint and compares them with the junction predicted by a scarless
+deletion of 70,316–70,436 bp, reporting the edit distance and percent identity per read in
+`results/pESBL_orit_junction.csv`. The read sequences and the predicted junction are written to
+`results/pESBL_orit_junction.fasta` for inspection or alignment.
+
+Interpretation: identities clustering at the single-read accuracy of the run (roughly 94–99% for
+R10.4.1 high-accuracy base-calling) indicate a clean deletion. A consistent drop across
+independent reads, accompanied by excess query bases at the breakpoint, indicates retained
+sequence. On synthetic test alignments the comparison separates the two cases cleanly: a scarless
+deletion returns 100% identity, and a 34-bp insertion at the breakpoint returns 74%.
+
+### Structural differences elsewhere on the plasmid
+
+Deletions and insertions of ≥ 20 bp are collected from CIGAR strings across the whole 88,544 bp
+reference, not only in the oriT window, clustered by type, size and position, and written with
+their supporting read counts to `results/pESBL_structural_variants.csv`. The 20 bp threshold sits
+well above the 1–5 bp indel noise characteristic of R10.4.1 reads. This is what supports the
+statement that the two plasmids differ only at oriT: any other event of comparable size would
+appear in that table. Coverage here does not permit single-nucleotide variant calling, and none is
+attempted or claimed.
+
 ### Circularity of the reference
 
 pESBL-EA11 is a circular plasmid, but NC_018659 is distributed and used here as a linear
