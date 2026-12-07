@@ -42,6 +42,17 @@ Per-read evidence for every read crossing the locus — read identifier, length,
 reference span, and the size and coordinates of any deletion ≥ 20 bp — is written to
 `results/pESBL_orit_spanning_reads.csv`.
 
+### Circularity of the reference
+
+pESBL-EA11 is a circular plasmid, but NC_018659 is distributed and used here as a linear
+sequence. Reads crossing the arbitrary origin of the reference are therefore split or soft-clipped
+by minimap2 rather than aligned end to end, which depresses breadth at both ends of the coordinate
+space and accounts for part of the shortfall from 100% breadth in the wild-type library. It also
+explains small differences between mean depth computed from the coverage array (2.15× and 3.91×)
+and mapped bases divided by reference length (2.16× and 3.95×): aligned blocks running past
+position 88,544 are truncated. The oriT locus sits at ~70.3 kb, far from the origin, so this does
+not affect the deletion call.
+
 ### A note on blaTEM-1 breadth in the ΔoriT library
 
 Across the full 861-bp blaTEM-1 gene, the ΔoriT library reaches 1.12× mean depth and 66.2%
