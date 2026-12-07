@@ -1,0 +1,15 @@
+Library,Type,Ref_start_1bp,Ref_end_1bp,Size_bp,Supporting_reads,Min_MAPQ,Read_ids,At_oriT_locus
+Wild-type,deletion,20611,21191,581,1,60,6e146df1,no
+Wild-type,insertion,67242,67241,24,1,60,0123a02d,no
+Wild-type,insertion,67275,67274,93,1,60,0123a02d,no
+dOriT,deletion,19261,19589,329,1,60,fe8f252d,no
+dOriT,deletion,20097,20630,534,1,60,fe8f252d,no
+dOriT,deletion,20602,21183,582,1,60,13bc36e2,no
+dOriT,deletion,49420,49700,281,1,60,cbcb43ca,no
+dOriT,deletion,70316,70436,121,6,60,089c627b;0baaa3bd;11a1935c;14263b95;a2e89c7e;d7aef49d,yes
+dOriT,deletion,84058,84092,35,1,60,09684917,no
+dOriT,insertion,21176,21175,845,1,60,fe8f252d,no
+dOriT,insertion,21184,21183,329,1,60,1c64a3e7,no
+dOriT,insertion,67242,67241,24,1,60,4d6f2894,no
+dOriT,insertion,67243,67242,120,1,60,589dfae7,no
+dOriT,insertion,67271,67270,98,1,60,4d6f2894,no

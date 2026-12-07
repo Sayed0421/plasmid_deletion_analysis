@@ -1,0 +1,11 @@
+Library,Read_id,Read_length_bp,MAPQ,Ref_start_1bp,Ref_end_1bp,Spans_oriT_core,Deletion_size_bp,Deletion_start_1bp,Deletion_end_1bp
+Wild-type,e8143128,5056,60,67273,72131,yes,0,,
+Wild-type,4825f1f9,2113,60,69533,71520,yes,0,,
+Wild-type,30eacf50,2989,60,69341,72200,yes,0,,
+dOriT,d7aef49d,2117,60,69524,71627,yes,121,70316,70436
+dOriT,089c627b,3845,60,67462,71343,yes,121,70316,70436
+dOriT,a2e89c7e,2731,60,69247,71968,yes,119,70316,70434
+dOriT,11a1935c,5704,60,69822,75521,yes,121,70316,70436
+dOriT,0baaa3bd,1080,60,70183,71288,yes,122,70318,70439
+dOriT,6969e45a,391,60,70437,70661,no,0,,
+dOriT,14263b95,4794,60,69843,74650,yes,121,70316,70436

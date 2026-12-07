@@ -1,12 +1,12 @@
 Feature,Start_1bp,End_1bp,Length_bp,WT_Mean_Depth_x,WT_Breadth_pct,DeltaOriT_Mean_Depth_x,DeltaOriT_Breadth_pct
 "Full plasmid (pESBL-EA11, NC_018659)",1,88544,88544,2.15,87.3,3.91,97.8
-repA (IncI1 replication),36525,37556,1032,1.7,99.6,2.18,100
+repA (IncI1 replication),36525,37556,1032,1.70,99.6,2.18,100.0
 blaCTX-M-15 (ESBL),45168,46043,876,2.52,99.9,2.15,99.9
 ISEcp1 transposase,46299,47561,1263,1.54,99.4,1.22,99.4
-blaTEM-1 (beta-lactamase),48865,49725,861,2.8,100,1.12,66.2
-blaTEM-1 qPCR amplicon (113 bp),48919,49031,113,2.08,100,2,100
-parB (partition protein),60099,62057,1959,2.04,99.9,5.74,100
-"Deleted locus (121 bp, 70316..70436)",70316,70436,121,2.96,100,0.02,2.5
-"oriT core (89 bp, 70348..70436)",70348,70436,89,2.96,100,0.02,2.2
-nikB (IncI1 relaxase),70794,73493,2700,1.86,73,6.7,100
-traY (conjugal transfer),82316,84484,2169,1.93,99.9,5.8,100
+blaTEM-1 (beta-lactamase),48865,49725,861,2.80,100.0,1.12,66.2
+blaTEM-1 qPCR amplicon (113 bp),48919,49031,113,2.08,100.0,2.00,100.0
+parB (partition protein),60099,62057,1959,2.04,99.9,5.74,100.0
+"Deleted locus (121 bp, 70316..70436)",70316,70436,121,2.96,100.0,0.02,2.5
+"oriT core (89 bp, 70348..70436)",70348,70436,89,2.96,100.0,0.02,2.2
+nikB (IncI1 relaxase),70794,73493,2700,1.86,73.0,6.70,100.0
+traY (conjugal transfer),82316,84484,2169,1.93,99.9,5.80,100.0

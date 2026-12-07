@@ -1,0 +1,3 @@
+Library,Barcode,Total_reads,Total_bases,Reads_ge_200bp,Mean_Q,Mapped_reads,Mapped_bases,Mapped_read_pct,Mean_depth_x,Breadth_ge1x_pct
+Wild-type MC1061-pESBL,barcode08,3099,1157753,670,11.0,160,190119,5.16,2.15,87.3
+MC1061-pESBL dOriT,barcode07,9262,2634589,2429,10.3,302,345778,3.26,3.91,97.8

@@ -1,0 +1,7 @@
+Read_id,Read_length_bp,MAPQ,Deletion_size_bp,Deletion_start_1bp,Deletion_end_1bp,Junction_window_bp,Edit_distance_to_predicted,Identity_pct
+d7aef49d,2117,60,121,70316,70436,120,0,100.0
+089c627b,3845,60,121,70316,70436,120,4,96.7
+a2e89c7e,2731,60,119,70316,70434,120,6,95.0
+11a1935c,5704,60,121,70316,70436,120,6,95.0
+0baaa3bd,1080,60,122,70318,70439,120,7,94.2
+14263b95,4794,60,121,70316,70436,120,0,100.0

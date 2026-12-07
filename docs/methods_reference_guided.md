@@ -13,6 +13,20 @@ These read-level figures are recomputed from the FASTQ files at run time by
 `src/map_and_verify_oriT.py` and written to `results/pESBL_read_stats.csv`, so the values quoted
 in the manuscript can be checked against the code output rather than taken on trust.
 
+**The quoted mean Q values do not survive that check.** Phred scores are logarithmic, so they
+must be averaged over error probabilities, not arithmetically. Averaging error probabilities
+across all bases gives Q11.0 (wild-type) and Q10.3 (ΔoriT). Computing a mean Q per read and
+averaging those gives Q8.9 and Q9.0 across all reads, or Q11.5 and Q10.8 restricted to reads
+≥ 200 bp. The values of Q23.4 and Q22.4 are reproduced only by taking a straight arithmetic mean
+of the Phred characters (Q23.8 and Q23.2), which overstates quality because it averages
+exponents rather than error rates. The run is dominated by short low-quality reads: 78% of
+wild-type and 74% of ΔoriT reads are under 200 bp, with a mean per-read quality near Q8.
+`fastq_stats()` in this repository reports the error-weighted value.
+
+This does not affect the deletion call. Alignment at MAPQ 60 over reads of 1,080–5,704 bp and a
+121-bp structural event are robust to base-level error rates of this magnitude, and the junction
+comparison above is scored against that error rate rather than assuming accuracy.
+
 ## Reference-guided mapping and structural verification
 
 Reads were aligned to the pESBL-EA11 reference sequence (GenBank: NC_018659, 88,544 bp) using
@@ -55,11 +69,19 @@ deletion of 70,316–70,436 bp, reporting the edit distance and percent identity
 `results/pESBL_orit_junction.csv`. The read sequences and the predicted junction are written to
 `results/pESBL_orit_junction.fasta` for inspection or alignment.
 
-Interpretation: identities clustering at the single-read accuracy of the run (roughly 94–99% for
-R10.4.1 high-accuracy base-calling) indicate a clean deletion. A consistent drop across
-independent reads, accompanied by excess query bases at the breakpoint, indicates retained
-sequence. On synthetic test alignments the comparison separates the two cases cleanly: a scarless
-deletion returns 100% identity, and a 34-bp insertion at the breakpoint returns 74%.
+Interpretation: identities clustering at the single-read accuracy of the run indicate a clean
+deletion. A consistent drop across independent reads, accompanied by excess query bases at the
+breakpoint, indicates retained sequence. On synthetic test alignments the comparison separates the
+two cases cleanly: a scarless deletion returns 100% identity, and a 34-bp insertion at the
+breakpoint returns 74%.
+
+**Result.** All six ΔoriT reads crossing the locus carry the deletion. Two of the six match the
+predicted scarless junction exactly (edit distance 0 over a 120-bp window); the remaining four
+score 94.2–96.7%, within single-read error for this run. Called deletion sizes are 121 bp in four
+reads and 119 and 122 bp in the other two, consistent with one 121-bp event plus indel noise at
+the breakpoint. No read shows excess sequence at the junction. The deletion is therefore scarless:
+no FRT scar, loxP site or residual selection cassette is retained, and the ΔoriT derivative
+differs from wild-type at this locus by the absence of 121 bp and nothing else.
 
 ### Structural differences elsewhere on the plasmid
 
@@ -70,6 +92,19 @@ well above the 1–5 bp indel noise characteristic of R10.4.1 reads. This is wha
 statement that the two plasmids differ only at oriT: any other event of comparable size would
 appear in that table. Coverage here does not permit single-nucleotide variant calling, and none is
 attempted or claimed.
+
+**Result.** The 121-bp deletion at 70,316–70,436 bp in the ΔoriT library is the only event
+supported by more than one read in either library (6 reads, all MAPQ 60). Every other event in
+`results/pESBL_structural_variants.csv` is supported by a single read and is not callable at this
+coverage. Three observations about those singletons are worth recording. A ~581-bp deletion near
+20.6 kb appears once in each library (20,611–21,191 in wild-type, 20,602–21,183 in ΔoriT), so it
+is not a difference between the strains. Insertions near 67,242 bp appear in both libraries as
+well, and are consistent with alignment artefacts at a repeated element. One ΔoriT read
+(fe8f252d) carries three large events at once and is most likely chimeric. A single ΔoriT read
+(cbcb43ca) carries a 281-bp deletion at 49,420–49,700 bp, inside the 861-bp blaTEM-1 gene; this is
+one read at 1.12x coverage and is not callable, and it falls outside the 113-bp qPCR amplicon
+(48,919–49,031 bp), which is covered end to end in both libraries. A targeted PCR across blaTEM-1
+in the ΔoriT strain would settle it if certainty is wanted.
 
 ### Circularity of the reference
 
@@ -95,7 +130,8 @@ breadth figure, rather than asserted as whole-gene coverage.
 
 ## Software
 
-- minimap2 v2.24 (`-ax map-ont --secondary=no`)
+- minimap2 (`-ax map-ont --secondary=no`); results reproduce identically under v2.24 and v2.31
+  (same mapped read counts, breadth and mean depth; mapped base counts differ by under 1%)
 - Python 3.8+, numpy, matplotlib (see `requirements.txt`)
 
 Coverage arrays are built directly from SAM CIGAR strings; secondary and supplementary

@@ -42,6 +42,13 @@ Feature-level depth and breadth are in `results/pESBL_sequencing_summary.csv`. H
 | Breadth ≥ 1× / mean depth | 87.3% / 2.15× | 97.8% / 3.91× |
 | Deleted locus (70,316–70,436) | 2.96× / 100% breadth | 0.02× / 2.5% breadth |
 | Reads spanning oriT core, MAPQ = 60 | 3 (2,113–5,056 bp, intact) | 6 (1,080–5,704 bp, Δ121 bp) |
+| Junction identity to a scarless deletion | n/a | 94.2–100% across all 6 reads |
+| Structural differences ≥ 20 bp with ≥ 2 reads | none | the 121-bp oriT deletion only |
+
+Mean Q is reported here as the manuscript states it. See the note in
+[`docs/methods_reference_guided.md`](docs/methods_reference_guided.md): recomputed with
+error-probability averaging these libraries are Q11.0 and Q10.3, and the higher figures come from
+averaging Phred scores arithmetically.
 
 The deletion call rests on single-read evidence rather than on depth ratios: individual reads
 align either side of the locus at MAPQ = 60 and carry a 121-bp deletion in their CIGAR string,
