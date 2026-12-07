@@ -1,53 +1,70 @@
-# Plasmid Deletion Analysis Pipeline
+Plasmid Deletion Analysis Pipeline
 
-This repository contains a bioinformatics pipeline designed to analyze Nanopore sequencing data to verify plasmid deletions without a reference genome.
+This repository contains the bioinformatics pipeline used to verify the ΔoriT deletion in Escherichia coli MC1061 harboring the 88.5 kb IncI1 plasmid pESBL-EA11 (GenBank: NC_018659) from Oxford Nanopore Technologies (ONT) sequencing data.
 
-## Overview
+Overview
 
-The pipeline uses a K-mer based approach (k=31) to identify sequences that are unique to the Wild Type (deleted regions) and unique to the Transformant (new junctions). It then performs *de novo* assembly of these unique k-mers to reconstruct the deleted and inserted sequences.
+The primary workflow (src/map_and_verify_oriT.py) performs reference-guided read alignment with minimap2 against pESBL-EA11 (NC_018659) to verify the 121-bp oriT deletion (70,316–70,436 bp), confirm retention of blaCTX-M-15, blaTEM-1, and the IncI1 transfer backbone (nikB, traY), and generate coverage figures and summary tables.
 
-**Key Features:**
-- Reference-free identification of structural variants.
-- Custom greedy dictionary-based assembly.
-- Fuzzy string matching (Levenshtein) to map variations to local assemblies.
-- **Enhanced Visualization:** Interactive HTML report (`results/report.html`) featuring:
-    - Gene Map Schematic (Visualization of deletion/insertion).
-    - Interactive K-mer distribution charts.
-    - Candidate sequence validation dashboard.
-    - Tabbed interface for sequences and alignments.
+An earlier exploratory reference-free k-mer (k = 31) subtraction workflow (src/analyze_plasmid.py) is retained in the repository for archival transparency.
 
-## Project Structure
+Key Features (Primary Reference-Guided Pipeline):
 
-```
-├── src/                # Python scripts for analysis
-│   ├── analyze_plasmid.py    # Main analysis logic (K-mer counting, assembly)
-│   ├── check_candidate.py    # Verification script for candidate sequences
-│   ├── analyze_sequences.py  # Sequence comparison utilities
-│   └── debug_alignment.py    # Debugging tools
-├── data/               # Input FASTQ files (not included in repo)
-├── results/            # Output files and reports
-│   └── report.html           # Interactive dashboard of findings
-├── docs/               # Documentation
-│   └── methods.md            # Detailed methodology writeup
-└── README.md           # This file
-```
+minimap2 (-ax map-ont --secondary=no) alignment of ONT R10.4.1 reads against NC_018659.
 
-## Usage
+Exact base-level read depth and breadth calculation across key plasmid loci (repA, blaCTX-M-15, ISEcp1, blaTEM-1, parB, oriT, nikB, traY).
 
-1.  **Prepare Data:** Place your combined FASTQ files (`wt_combined.fastq.gz` and `transformant_combined.fastq.gz`) in the root directory.
-2.  **Run Analysis:**
-    ```bash
-    python src/analyze_plasmid.py
-    ```
-3.  **View Results:** Open `results/report.html` in your web browser to see the visualization of k-mer counts, sequence alignments, and identified mutations.
-4.  **Verify Candidates:** To check a specific candidate sequence against the findings:
-    ```bash
-    python src/check_candidate.py
-    ```
+Single-read junction verification (MAPQ = 60 spanning reads) across the 121-bp ΔoriT locus.
 
-## Methods
-For a detailed description of the algorithms and approach used, see [docs/methods.md](docs/methods.md).
+Publication-ready two-panel verification figure (results/pESBL_oriT_verification.png and .pdf) and feature-level summary table (results/pESBL_sequencing_summary.csv).
 
-## Requirements
-- Python 3.x
-- `gzip`, `collections`, `difflib` (Standard Library)
+Project Structure
+
+├── src/
+│   ├── map_and_verify_oriT.py       # Primary reference-guided minimap2 verification script
+│   ├── analyze_plasmid.py           # Legacy reference-free k-mer (k=31) script
+│   ├── check_candidate.py           # Legacy k-mer candidate sequence check
+│   ├── analyze_sequences.py         # Sequence comparison utilities
+│   └── debug_alignment.py           # Debugging utilities
+├── data/                            # Input FASTQ files and reference FASTA (not tracked in repo)
+├── results/
+│   ├── pESBL_oriT_verification.png  # Two-panel coverage & single-read ΔoriT figure
+│   ├── pESBL_oriT_verification.pdf  # Vector version of verification figure
+│   ├── pESBL_sequencing_summary.csv # Feature-level depth and breadth summary
+│   └── report.html                  # Legacy k-mer HTML dashboard
+├── docs/
+│   ├── methods_reference_guided.md  # Methods writeup for the minimap2 verification pipeline
+│   └── methods.md                   # Legacy k-mer methods writeup
+└── README.md                        # This file
+
+
+Usage
+
+1. Primary Reference-Guided Verification
+
+Prepare Inputs: Place the pESBL-EA11 reference (NC_018659.fasta), wild-type reads (wt_combined.fastq.gz, barcode08), and ΔoriT reads (transformant_combined.fastq.gz, barcode07) in your working directory (or data/).
+
+Run Verification:
+
+python src/map_and_verify_oriT.py NC_018659.fasta wt_combined.fastq.gz transformant_combined.fastq.gz results
+
+
+Outputs: Inspect results/pESBL_oriT_verification.png, results/pESBL_oriT_verification.pdf, and results/pESBL_sequencing_summary.csv.
+
+2. Legacy Reference-Free K-mer Pipeline (Archival)
+
+python src/analyze_plasmid.py
+python src/check_candidate.py
+
+
+Methods
+
+For the reference-guided verification methodology and summary statistics, see docs/methods_reference_guided.md. The archival k-mer approach is documented in docs/methods.md.
+
+Requirements
+
+minimap2 (≥ 2.24) on PATH
+
+Python 3.8+
+
+numpy, matplotlib (for src/map_and_verify_oriT.py)
