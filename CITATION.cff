@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+title: Plasmid deletion analysis pipeline for pESBL-EA11 oriT verification
+message: If you use this software, please cite it using these metadata.
+type: software
+authors:
+  - given-names: Saifullah
+    family-names: Sayed
+    affiliation: University of Cyprus
+  - given-names: Stelios
+    family-names: Chatzimichail
+    affiliation: Nireas - International Water Research Center, University of Cyprus
+  - given-names: Despo
+    family-names: Fatta-Kassinos
+    affiliation: University of Cyprus
+license: MIT
+repository-code: https://github.com/Sayed0421/plasmid_deletion_analysis
+abstract: >-
+  Reference-guided Oxford Nanopore verification of a 121-bp oriT deletion in the
+  88.5 kb IncI1 ESBL plasmid pESBL-EA11 (GenBank NC_018659), supporting the
+  conjugation-independent controls of the associated manuscript on
+  vesicle-associated ESBL plasmid transfer under UV-C and UV-C/H2O2 treatment.

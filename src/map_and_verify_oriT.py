@@ -5,7 +5,13 @@ Reference-guided Oxford Nanopore verification of the pESBL-EA11 delta-oriT delet
 Maps wild-type (wt_combined.fastq.gz) and delta-oriT (transformant_combined.fastq.gz)
 Nanopore reads to the pESBL-EA11 reference plasmid (GenBank: NC_018659, 88,544 bp)
 using minimap2, computes exact base-level coverage across key plasmid loci, and
-generates a two-panel verification figure and CSV summary table.
+generates a two-panel verification figure and CSV summary tables.
+
+Outputs written to the output directory:
+  pESBL_sequencing_summary.csv     feature-level mean depth and breadth, both libraries
+  pESBL_read_stats.csv             read-level QC and mapping statistics, both libraries
+  pESBL_orit_spanning_reads.csv    per-read evidence for every read crossing the oriT locus
+  pESBL_oriT_verification.png/.pdf two-panel coverage and single-read figure
 
 Requirements:
   - minimap2 (>= 2.24) on PATH
@@ -13,6 +19,7 @@ Requirements:
 """
 
 import csv
+import gzip
 import os
 import re
 import subprocess
@@ -23,6 +30,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 REF_LEN = 88544
+
+# 0-based half-open coordinates of the 89-bp oriT core (1-based 70,348-70,436).
+ORIT_CORE_START = 70347
+ORIT_CORE_END = 70436
 
 FEATURES = [
     ("Full plasmid (pESBL-EA11, NC_018659)", 0, REF_LEN),
@@ -37,6 +48,43 @@ FEATURES = [
     ("nikB (IncI1 relaxase)", 70793, 73493),
     ("traY (conjugal transfer)", 82315, 84484),
 ]
+
+
+MIN_READ_LEN = 200
+
+
+def fastq_stats(fastq_gz: str) -> dict:
+    """Read-level QC straight from the FASTQ, as quoted in the manuscript methods.
+
+    Mean Q is the quality averaged over every base of every read, converted back to the
+    Phred scale from the mean error probability, which is the appropriate way to average
+    Phred scores and matches the per-sample mean Q reported by ONT base-callers.
+    """
+    n_reads = 0
+    n_bases = 0
+    n_reads_min_len = 0
+    err_sum = 0.0
+
+    opener = gzip.open if fastq_gz.endswith(".gz") else open
+    with opener(fastq_gz, "rt") as f:
+        for i, line in enumerate(f):
+            if i % 4 != 3:
+                continue
+            qual = line.rstrip("\n")
+            n_reads += 1
+            n_bases += len(qual)
+            if len(qual) >= MIN_READ_LEN:
+                n_reads_min_len += 1
+            for ch in qual:
+                err_sum += 10 ** (-(ord(ch) - 33) / 10.0)
+
+    mean_q = -10 * np.log10(err_sum / n_bases) if n_bases else float("nan")
+    return {
+        "reads": n_reads,
+        "bases": n_bases,
+        f"reads_ge_{MIN_READ_LEN}bp": n_reads_min_len,
+        "mean_q": round(float(mean_q), 1),
+    }
 
 
 def run_minimap2(ref_fasta: str, fastq_gz: str, out_sam: str) -> None:
@@ -133,6 +181,58 @@ def write_summary_csv(out_csv: str, wt_cov: np.ndarray, tr_cov: np.ndarray) -> N
                 f"{wsub.mean():.2f}", f"{100 * (wsub >= 1).mean():.1f}",
                 f"{tsub.mean():.2f}", f"{100 * (tsub >= 1).mean():.1f}",
             ])
+
+
+def write_read_stats_csv(out_csv: str, wt_fq_stats, wt_map, tr_fq_stats, tr_map,
+                         wt_cov, tr_cov) -> None:
+    """Read-level QC and mapping statistics for both libraries, one row per library."""
+    rows = []
+    for label, barcode, fq, mp, cov in (
+        ("Wild-type MC1061-pESBL", "barcode08", wt_fq_stats, wt_map, wt_cov),
+        ("MC1061-pESBL dOriT", "barcode07", tr_fq_stats, tr_map, tr_cov),
+    ):
+        rows.append({
+            "Library": label,
+            "Barcode": barcode,
+            "Total_reads": fq["reads"],
+            "Total_bases": fq["bases"],
+            f"Reads_ge_{MIN_READ_LEN}bp": fq[f"reads_ge_{MIN_READ_LEN}bp"],
+            "Mean_Q": fq["mean_q"],
+            "Mapped_reads": mp["mapped_reads"],
+            "Mapped_bases": mp["mapped_bp"],
+            "Mapped_read_pct": round(100 * mp["mapped_reads"] / mp["total_reads"], 2)
+            if mp["total_reads"] else 0.0,
+            "Mean_depth_x": round(float(cov.mean()), 2),
+            "Breadth_ge1x_pct": round(100 * float((cov >= 1).mean()), 1),
+        })
+
+    with open(out_csv, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        w.writeheader()
+        w.writerows(rows)
+
+
+def write_spanning_reads_csv(out_csv: str, wt_orit, tr_orit) -> None:
+    """Per-read evidence for every read crossing the oriT locus, in both libraries."""
+    with open(out_csv, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow([
+            "Library", "Read_id", "Read_length_bp", "MAPQ",
+            "Ref_start_1bp", "Ref_end_1bp", "Spans_oriT_core",
+            "Deletion_size_bp", "Deletion_start_1bp", "Deletion_end_1bp",
+        ])
+        for label, reads in (("Wild-type", wt_orit), ("dOriT", tr_orit)):
+            for r in reads:
+                spans_core = r["start"] <= ORIT_CORE_START and r["end"] >= ORIT_CORE_END
+                if r["dels"]:
+                    ds, de, dn = max(r["dels"], key=lambda d: d[2])
+                    del_fields = [dn, ds + 1, de]
+                else:
+                    del_fields = [0, "", ""]
+                w.writerow([
+                    label, r["id"], r["qlen"], r["mapq"],
+                    r["start"] + 1, r["end"], "yes" if spans_core else "no",
+                ] + del_fields)
 
 
 def plot_verification(out_png: str, out_pdf: str, wt_cov, wt_orit, tr_cov, tr_orit) -> None:
@@ -251,15 +351,41 @@ def main():
     run_minimap2(ref_fasta, wt_fq, wt_sam)
     run_minimap2(ref_fasta, tr_fq, tr_sam)
 
-    wt_cov, wt_orit, _ = parse_sam(wt_sam)
-    tr_cov, tr_orit, _ = parse_sam(tr_sam)
+    wt_cov, wt_orit, wt_map = parse_sam(wt_sam)
+    tr_cov, tr_orit, tr_map = parse_sam(tr_sam)
+
+    wt_fq_stats = fastq_stats(wt_fq)
+    tr_fq_stats = fastq_stats(tr_fq)
 
     write_summary_csv(os.path.join(out_dir, "pESBL_sequencing_summary.csv"), wt_cov, tr_cov)
+    write_read_stats_csv(
+        os.path.join(out_dir, "pESBL_read_stats.csv"),
+        wt_fq_stats, wt_map, tr_fq_stats, tr_map, wt_cov, tr_cov,
+    )
+    write_spanning_reads_csv(
+        os.path.join(out_dir, "pESBL_orit_spanning_reads.csv"), wt_orit, tr_orit
+    )
     plot_verification(
         os.path.join(out_dir, "pESBL_oriT_verification.png"),
         os.path.join(out_dir, "pESBL_oriT_verification.pdf"),
         wt_cov, wt_orit, tr_cov, tr_orit,
     )
+
+    for label, fq, mp, cov, orit in (
+        ("Wild-type (barcode08)", wt_fq_stats, wt_map, wt_cov, wt_orit),
+        ("dOriT     (barcode07)", tr_fq_stats, tr_map, tr_cov, tr_orit),
+    ):
+        spanning = [r for r in orit
+                    if r["start"] <= ORIT_CORE_START and r["end"] >= ORIT_CORE_END]
+        deleted = [r for r in spanning if r["dels"]]
+        print(
+            f"{label}: {fq['reads']:,} reads ({fq['bases'] / 1e6:.2f} Mb; "
+            f"{fq[f'reads_ge_{MIN_READ_LEN}bp']:,} reads >= {MIN_READ_LEN} bp, "
+            f"mean Q{fq['mean_q']}); {mp['mapped_reads']:,} mapped "
+            f"({mp['mapped_bp']:,} bp), {100 * (cov >= 1).mean():.1f}% breadth, "
+            f"{cov.mean():.2f}x mean depth; {len(spanning)} reads span oriT core "
+            f"({len(deleted)} with a deletion >= 20 bp)"
+        )
     print(f"Done. Outputs written to {out_dir}/")
 
 

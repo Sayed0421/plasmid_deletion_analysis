@@ -1,0 +1,4 @@
+# Python dependencies for src/map_and_verify_oriT.py
+# minimap2 (>= 2.24) must be installed separately and available on PATH.
+numpy>=1.21
+matplotlib>=3.5
